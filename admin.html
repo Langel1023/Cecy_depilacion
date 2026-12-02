@@ -315,7 +315,7 @@
 
     /* ---------- Catálogo de precios (mismos precios de la página) ---------- */
     const CATALOGO = {
-        "Pestañas": [["Aplicación de pestañas",200],["Retoque de Pestañas",120],["Retiro de Pestañas",90]],
+        "Pestañas": [["Natural y efecto rimel",240],["Volumen y Whispy",260],["Retoque",150],["Retiro",100]],
         "Depilación Facial": [["Ceja",100],["Bozo",60],["Frente",60],["Nariz",40],["Patillas",80],["Barbilla",50],["Cuello",50],["Mejillas",60]],
         "Depilación Corporal": [["Axilas",100],["Brazos",350],["1/2 Brazo",280],["Manos",50],["Dedos",50],["Bikini Completo",300],["Línea de bikini",260],["Interglúteo",100],["Glúteos",280],["Piernas Completas",450],["1/2 Pierna",350],["Abdomen Completo",250],["1/2 Abdomen",150],["Caminito de ombligo",100],["Espalda Completa",350],["1/2 Espalda",250]],
         "Paquetes Especiales": [["Paquete Playa",600],["Paquete Completo",680],["Paquete Facial",370]]
@@ -324,6 +324,8 @@
     const PRECIOS = {};
     Object.values(CATALOGO).flat().forEach(([n, p]) => { PRECIOS[sinAcentos(n)] = p; });
     PRECIOS['interglutea'] = 100; // así lo guarda la página de reservas
+    // Nombres/precios anteriores: solo para citas ya guardadas (no salen en el selector)
+    PRECIOS['aplicacion de pestanas'] = 200; PRECIOS['retoque de pestanas'] = 120; PRECIOS['retiro de pestanas'] = 90;
 
     const parseServicios = (txt) => String(txt || '').split(',').map(s => s.trim()).filter(Boolean);
     const precioServicio = (nombre) => { const p = PRECIOS[sinAcentos(nombre)]; return p === undefined ? null : p; };
