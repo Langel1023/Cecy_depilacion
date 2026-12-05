@@ -48,16 +48,15 @@
         .badge-pago { display: inline-block; padding: 3px 8px; font-size: 11px; font-weight: bold; border-radius: 4px; background: #eef2ff; color: #4f46e5; border: 1px solid #c7d2fe; margin-top: 4px; }
         .badge-pago.sin-pago { background: #fff7ed; color: #c2410c; border-color: #fed7aa; }
 
-        /* Registro rápido de pago (Agenda) */
+        /* Registro de pago (montos manuales) */
         .pago-rapido { background: #f0fdf4; border: 1px solid #bbf7d0; padding: 10px; border-radius: 6px; margin-top: 12px; }
-        .pago-rapido label { margin-top: 0; font-size: 12px; color: #166534; }
-        .pago-rapido-fila { display: flex; gap: 6px; margin-bottom: 8px; }
-        .pago-rapido-fila input, .pago-rapido-fila select { padding: 8px; font-size: 13px; flex: 1; min-width: 0; }
-        .metodos-botones { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-        .metodo-btn.pend { flex-basis: 100%; border-color: #fdba74; color: #c2410c; }
-        .metodo-btn.pend.sel { background: #ea580c; color: white; border-color: #ea580c; }
-        .metodo-btn { flex: 1 1 28%; padding: 9px 4px; border: 1px solid #d1d5db; background: white; color: #555; border-radius: 6px; font-size: 12px; font-weight: bold; cursor: pointer; transition: 0.15s; }
-        .metodo-btn.sel { background: #15803d; color: white; border-color: #15803d; }
+        .pago-titulo { margin: 0 0 8px 0; font-size: 12px; font-weight: bold; color: #166534; }
+        .pago-fila { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+        .pago-fila label { margin: 0; flex: 1; font-size: 13px; color: #334155; }
+        .pago-fila input[type="number"] { width: 130px; padding: 8px; font-size: 15px; text-align: right; }
+        .pago-fila.pend label, .pago-fila.pend input { color: #c2410c; }
+        .pago-resumen { background: white; border: 1px dashed #86efac; border-radius: 6px; padding: 8px 10px; margin: 8px 0; font-size: 13px; color: #64748b; }
+        .pago-resumen b { font-size: 18px; color: #15803d; }
 
         /* Acciones de Citas */
         .cita-acciones { display: flex; flex-direction: column; gap: 8px; margin-top: 15px; }
@@ -81,19 +80,6 @@
         .box-metodo { background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px; border-radius: 6px; text-align: center; }
         .box-metodo span { display: block; font-size: 11px; color: #64748b; font-weight: bold; }
         .box-metodo b { display: block; font-size: 14px; color: #1e293b; margin-top: 2px; }
-
-        /* Servicios y total automático */
-        .total-auto { background: white; border: 1px dashed #86efac; border-radius: 6px; padding: 8px 10px; margin-bottom: 8px; }
-        .total-auto b { font-size: 18px; color: #15803d; }
-        .total-auto small { display: block; font-size: 11px; color: #64748b; margin-top: 2px; line-height: 1.4; }
-        .total-auto .aviso { color: #c2410c; font-weight: bold; }
-        .serv-lista { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-        .serv-chip { display: inline-flex; align-items: center; gap: 5px; background: white; border: 1px solid #bfdbfe; color: #1e3a8a; border-radius: 16px; padding: 4px 4px 4px 10px; font-size: 12px; }
-        .serv-chip b { color: #15803d; }
-        .serv-chip button { border: none; background: #fee2e2; color: #b91c1c; width: 20px; height: 20px; border-radius: 50%; cursor: pointer; font-size: 11px; line-height: 1; padding: 0; }
-        .fila-agregar { display: flex; gap: 6px; }
-        .fila-agregar select { flex: 1; min-width: 0; margin-bottom: 0 !important; }
-        .fila-agregar button { background: #007bff; color: white; border: none; border-radius: 6px; padding: 0 14px; font-weight: bold; cursor: pointer; font-size: 13px; }
 
         /* Desglose por periodo (Ingresos) */
         .segmento { display: flex; background: #f1f5f9; padding: 3px; border-radius: 8px; margin-top: 8px; }
@@ -160,7 +146,7 @@
             <!-- PESTAÑA 2: PENDIENTES -->
             <div id="vista-solicitudes" class="oculto">
                 <h3 style="margin-top: 0; color: #333; font-size: 18px;">Solicitudes Nuevas</h3>
-                <p style="font-size: 13px; color: #888; margin-top: -10px;">Estas clientas agendaron pero aún no confirman pago.</p>
+                <p style="font-size: 13px; color: #888; margin-top: -10px;">Estas clientas agendaron pero aún no están confirmadas.</p>
                 <div id="lista-solicitudes-container">
                     <div class="mensaje-vacio">Cargando solicitudes...</div>
                 </div>
@@ -305,45 +291,37 @@
 
     const HORARIOS_BASE = ["10:00", "10:30", "11:00", "11:30", "12:00", "12:30", "15:30", "16:00", "16:30", "17:00", "17:30", "18:00", "18:30", "19:00", "19:30"];
     const METODOS = ["Efectivo", "BBVA", "MPago"];
-    const PENDIENTE = "Pendiente";   // cita atendida/agendada pero aún sin cobrar
-    const esPendiente = (c) => c.metodoPago === PENDIENTE;
+    const PENDIENTE = "Pendiente";   // cita con saldo por cobrar
+    const ICONOS = { Efectivo: "💵", BBVA: "🏦", MPago: "📱" };
     let diaActivo = true;
     let citasPorId = {};          // citas cargadas, para no pasar texto por los onclick
     let citasConfirmadas = [];    // base del reporte de ingresos
     let modoDesglose = 'cita';
-    let editServicios = {};       // servicios en edición por cita
 
-    /* ---------- Catálogo de precios (mismos precios de la página) ---------- */
-    const CATALOGO = {
-        "Pestañas": [["Natural y efecto rimel",240],["Volumen y Whispy",260],["Retoque",150],["Retiro",100]],
-        "Depilación Facial": [["Ceja",100],["Bozo",60],["Frente",60],["Nariz",40],["Patillas",80],["Barbilla",50],["Cuello",50],["Mejillas",60]],
-        "Depilación Corporal": [["Axilas",100],["Brazos",350],["1/2 Brazo",280],["Manos",50],["Dedos",50],["Bikini Completo",300],["Línea de bikini",260],["Interglúteo",100],["Glúteos",280],["Piernas Completas",450],["1/2 Pierna",350],["Abdomen Completo",250],["1/2 Abdomen",150],["Caminito de ombligo",100],["Espalda Completa",350],["1/2 Espalda",250]],
-        "Paquetes Especiales": [["Paquete Playa",600],["Paquete Completo",680],["Paquete Facial",370]]
-    };
-    const sinAcentos = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-    const PRECIOS = {};
-    Object.values(CATALOGO).flat().forEach(([n, p]) => { PRECIOS[sinAcentos(n)] = p; });
-    PRECIOS['interglutea'] = 100; // así lo guarda la página de reservas
-    // Nombres/precios anteriores: solo para citas ya guardadas (no salen en el selector)
-    PRECIOS['aplicacion de pestanas'] = 200; PRECIOS['retoque de pestanas'] = 120; PRECIOS['retiro de pestanas'] = 90;
+    /* ---------- Pagos ---------- */
+    const num = (v) => Math.max(0, Math.round((parseFloat(v) || 0) * 100) / 100);
 
-    const parseServicios = (txt) => String(txt || '').split(',').map(s => s.trim()).filter(Boolean);
-    const precioServicio = (nombre) => { const p = PRECIOS[sinAcentos(nombre)]; return p === undefined ? null : p; };
-
-    function resumenPrecio(lista, extra) {
-        let subtotal = 0; const desconocidos = [];
-        lista.forEach(s => { const p = precioServicio(s); if (p === null) desconocidos.push(s); else subtotal += p; });
-        extra = parseFloat(extra) || 0;
-        return { subtotal, extra, total: subtotal + extra, desconocidos, lista };
+    // Cuánto se pagó por cada método y cuánto falta.
+    // También entiende las citas guardadas antes (un solo método + precio).
+    function desglose(c) {
+        const r = { Efectivo: 0, BBVA: 0, MPago: 0, sin: 0, pend: 0 };
+        if (c.pagos) {
+            METODOS.forEach(m => r[m] = num(c.pagos[m]));
+            r.pend = num(c.pendiente);
+        } else if (c.metodoPago === PENDIENTE) r.pend = num(c.precio);
+        else if (METODOS.includes(c.metodoPago)) r[c.metodoPago] = num(c.precio);
+        else r.sin = num(c.precio);
+        r.pagado = num(r.Efectivo + r.BBVA + r.MPago + r.sin);
+        r.total = num(r.pagado + r.pend);
+        return r;
     }
-    function totalAutoHTML(r) {
-        const det = r.lista.map(s => { const p = precioServicio(s); return `${esc(s)} ${p === null ? '(sin precio)' : '$' + p}`; }).join(' + ');
-        return `<b>${dinero(r.total)}</b><small>${det || 'Sin servicios'}${r.extra ? ' + Extra $' + r.extra : ''}</small>` +
-            (r.desconocidos.length ? `<small class="aviso">⚠️ Sin precio en el catálogo: ${esc(r.desconocidos.join(', '))}. Agrégalo en Editar o súmalo como Extra.</small>` : '');
-    }
-    function opcionesCatalogo() {
-        return `<option value="">➕ Agregar servicio…</option>` + Object.entries(CATALOGO).map(([g, items]) =>
-            `<optgroup label="${g}">` + items.map(([n, p]) => `<option value="${esc(n)}">${esc(n)} - $${p}</option>`).join('') + `</optgroup>`).join('');
+
+    // Ej. "💵 Efectivo $200.00 + 🏦 BBVA $150.00"
+    function textoPago(d) {
+        const partes = METODOS.filter(m => d[m]).map(m => `${ICONOS[m]} ${m} ${dinero(d[m])}`);
+        if (d.sin) partes.push(`⚠️ Sin método ${dinero(d.sin)}`);
+        if (d.pend) partes.push(`⏳ Pendiente ${dinero(d.pend)}`);
+        return partes.join(' + ') || '💳 Sin registrar';
     }
 
     /* ---------- Utilidades ---------- */
@@ -464,29 +442,37 @@
         } catch (e) { console.error(e); }
     }
 
-    function opcionesMetodo(actual, conVacio) {
-        return (conVacio ? `<option value="" ${!actual ? 'selected' : ''}>Sin cambiar / sin método</option>` : '') +
-            METODOS.map(m => `<option value="${m}" ${actual === m ? 'selected' : ''}>${m}</option>`).join('') +
-            (conVacio ? `<option value="${PENDIENTE}" ${actual === PENDIENTE ? 'selected' : ''}>⏳ Pendiente (por cobrar)</option>` : '');
+    function formularioPagoHTML(cita, esAgenda) {
+        const id = esc(cita.id);
+        // En solicitudes nuevas los campos empiezan vacíos
+        const d = (esAgenda || cita.pagos) ? desglose(cita) : { pend: 0 };
+        const fila = (clave, texto, valor, clase) => `
+            <div class="pago-fila ${clase}">
+                <label for="pago-${clave}-${id}">${texto}</label>
+                <input type="number" id="pago-${clave}-${id}" min="0" step="any" inputmode="decimal" placeholder="$0" value="${valor || ''}" oninput="sumarPago('${id}')">
+            </div>`;
+        return `
+            <div class="pago-rapido">
+                <p class="pago-titulo">💳 Escribe cuánto pagó con cada método:</p>
+                ${fila('Efectivo', '💵 Efectivo', d.Efectivo, '')}
+                ${fila('BBVA', '🏦 Transferencia BBVA', d.BBVA, '')}
+                ${fila('MPago', '📱 Mercado Pago', d.MPago, '')}
+                ${fila('pend', '⏳ Falta por pagar', d.pend, 'pend')}
+                <div class="pago-resumen" id="pago-resumen-${id}">${resumenHTML(d)}</div>
+                <button class="btn-confirmar" style="width:100%;" onclick="${esAgenda ? 'guardarPago' : 'confirmarPago'}('${id}')">${esAgenda ? '✓ Guardar pago' : '✓ Confirmar Cita'}</button>
+            </div>`;
     }
 
-    function chipsServiciosHTML(id) {
-        const lista = editServicios[id] || [];
-        if (!lista.length) return '<span style="font-size:12px; color:#999;">Sin servicios</span>';
-        return lista.map((s, i) => {
-            const p = precioServicio(s);
-            return `<span class="serv-chip">${esc(s)} <b>${p === null ? '¿$?' : '$' + p}</b><button type="button" onclick="quitarServicio('${id}', ${i})">✕</button></span>`;
-        }).join('');
+    function resumenHTML(d) {
+        const pagado = METODOS.reduce((s, m) => s + num(d[m]), 0) + num(d.sin);
+        return `Pagado: <b>${dinero(pagado)}</b>` + (num(d.pend) ? `<br>Total de la cita: ${dinero(pagado + num(d.pend))}` : '');
     }
 
     function generarHTMLTarjeta(cita, esAgenda) {
         const id = esc(cita.id);
-        const tieneMetodo = METODOS.includes(cita.metodoPago);
-        const pendiente = esPendiente(cita);
-        const metodoPagoText = pendiente ? '⏳ Pago pendiente' : tieneMetodo ? `💳 Pago: ${esc(cita.metodoPago)}` : '💳 Pago: Sin registrar';
-        editServicios[cita.id] = parseServicios(cita.servicios);
-        const r = resumenPrecio(editServicios[cita.id], cita.extra);
-        const precioMostrar = (cita.estado === 'confirmado' && cita.precio) ? cita.precio : r.total;
+        const d = desglose(cita);
+        const registrado = esAgenda || cita.pagos;
+        const completo = d.pagado > 0 && !d.pend && !d.sin;
 
         return `
             <div class="cita-card ${esAgenda ? 'confirmada' : ''}">
@@ -496,54 +482,14 @@
                 </div>
                 ${!esAgenda ? `<p style="font-size:12px; color:#d66b8d; font-weight:bold; margin-bottom:5px;">📅 Fecha: ${esc(cita.fecha)}</p>` : ''}
                 <p class="cita-servicios">✨ <b>Servicios:</b> ${esc(cita.servicios)}</p>
-                <div style="display:flex; justify-content:space-between; align-items:center;">
-                    <span class="badge-pago ${tieneMetodo ? '' : 'sin-pago'}">${metodoPagoText}</span>
-                    <b style="color:#25D366; font-size:15px;">${dinero(precioMostrar)}</b>
-                </div>
+                <span class="badge-pago ${completo ? '' : 'sin-pago'}">${registrado ? textoPago(d) : cita.metodoPago ? `💳 Método elegido: ${esc(cita.metodoPago)}` : '💳 Sin registrar'}</span>
 
                 <div class="cita-acciones">
-                    ${!esAgenda ? `
-                        <div style="background:#f9f9f9; padding:8px; border-radius:6px; border:1px solid #eee;">
-                            <label style="margin-top:0; font-size:11px;">Total a cobrar (automático) y método de pago:</label>
-                            <div class="total-auto">${totalAutoHTML(r)}</div>
-                            <select id="metodo-pago-${id}" style="padding:6px; font-size:13px; margin-bottom:5px;">
-                                ${opcionesMetodo(cita.metodoPago, false)}
-                            </select>
-                            <button class="btn-confirmar" style="width:100%;" onclick="confirmarPago('${id}')">✓ Confirmar Pago</button>
-                        </div>
-                    ` : `
-                        <div class="pago-rapido">
-                            <label>💳 Pago realizado con:</label>
-                            <div class="metodos-botones" id="metodos-${id}" data-sel="${(tieneMetodo || pendiente) ? esc(cita.metodoPago) : ''}">
-                                ${METODOS.map(m => `<button type="button" class="metodo-btn ${cita.metodoPago === m ? 'sel' : ''}" onclick="elegirMetodo('${id}','${m}')">${m === 'Efectivo' ? '💵' : m === 'BBVA' ? '🏦' : '📱'} ${m}</button>`).join('')}
-                                <button type="button" class="metodo-btn pend ${pendiente ? 'sel' : ''}" onclick="elegirMetodo('${id}','${PENDIENTE}')">⏳ Pendiente (aún no pagan)</button>
-                            </div>
-                            <div class="total-auto">${totalAutoHTML(r)}</div>
-                            <button class="btn-confirmar" style="width:100%;" onclick="guardarPagoRapido('${id}')">✓ Guardar pago</button>
-                        </div>
-                    `}
-                    <button class="btn-editar" onclick="mostrarReasignar('${id}')">✏️ Editar Cita / Servicios / Pago / Hora</button>
+                    ${formularioPagoHTML(cita, esAgenda)}
+                    <button class="btn-editar" onclick="mostrarReasignar('${id}')">✏️ Cambiar Fecha / Hora</button>
 
                     <!-- Panel desplegable -->
                     <div id="edit-panel-${id}" class="panel-editar-hora oculto">
-                        <label>Servicios de la cita:</label>
-                        <div class="serv-lista" id="edit-servs-${id}">${chipsServiciosHTML(id)}</div>
-                        <div class="fila-agregar">
-                            <select id="edit-add-${id}">${opcionesCatalogo()}</select>
-                            <button type="button" onclick="agregarServicio('${id}')">Añadir</button>
-                        </div>
-
-                        <label>Cargo extra ($) — ej. vello grueso (opcional):</label>
-                        <input type="number" id="edit-extra-${id}" value="${esc(parseFloat(cita.extra) || 0)}" min="0" oninput="refrescarEdicion('${id}')">
-
-                        <label>Total (automático):</label>
-                        <div class="total-auto" id="edit-total-${id}">${totalAutoHTML(r)}</div>
-
-                        <label>Método de Pago:</label>
-                        <select id="edit-metodo-${id}">
-                            ${opcionesMetodo(cita.metodoPago, true)}
-                        </select>
-
                         <label>Nueva Fecha:</label>
                         <input type="date" id="nueva-fecha-${id}" value="${esc(cita.fecha)}">
 
@@ -567,64 +513,42 @@
         document.getElementById(`edit-panel-${id}`).classList.toggle('oculto');
     };
 
-    window.elegirMetodo = (id, metodo) => {
-        const cont = document.getElementById(`metodos-${id}`);
-        cont.dataset.sel = metodo;
-        cont.querySelectorAll('.metodo-btn').forEach(b => {
-            b.classList.toggle('sel', b.textContent.includes(metodo));
-        });
-    };
-
-    // Edición de servicios (el total se recalcula solo)
-    window.refrescarEdicion = (id) => {
-        document.getElementById(`edit-servs-${id}`).innerHTML = chipsServiciosHTML(id);
-        const extra = document.getElementById(`edit-extra-${id}`).value;
-        document.getElementById(`edit-total-${id}`).innerHTML = totalAutoHTML(resumenPrecio(editServicios[id] || [], extra));
-    };
-    window.agregarServicio = (id) => {
-        const sel = document.getElementById(`edit-add-${id}`);
-        if (!sel.value) return;
-        (editServicios[id] = editServicios[id] || []).push(sel.value);
-        sel.value = '';
-        refrescarEdicion(id);
-    };
-    window.quitarServicio = (id, i) => {
-        (editServicios[id] || []).splice(i, 1);
-        refrescarEdicion(id);
-    };
-
-    function avisarSinPrecio(r) {
-        return r.desconocidos.length === 0 ||
-            confirm(`Estos servicios no tienen precio en el catálogo y se cobrarán en $0:\n${r.desconocidos.join(', ')}\n\n¿Guardar de todos modos?`);
+    function leerPago(id) {
+        const val = (clave) => num(document.getElementById(`pago-${clave}-${id}`).value);
+        const pagos = {};
+        METODOS.forEach(m => pagos[m] = val(m));
+        const pendiente = val('pend');
+        const total = num(METODOS.reduce((s, m) => s + pagos[m], 0) + pendiente);
+        const usados = METODOS.filter(m => pagos[m] > 0);
+        const metodoPago = pendiente ? PENDIENTE : usados.length > 1 ? 'Mixto' : (usados[0] || '');
+        return { pagos, pendiente, precio: total, metodoPago };
     }
 
-    window.guardarPagoRapido = async (id) => {
-        const cita = citasPorId[id];
-        if (!cita) return;
-        const metodo = document.getElementById(`metodos-${id}`).dataset.sel;
-        if (!METODOS.includes(metodo) && metodo !== PENDIENTE) { alert("Elige con qué se realizó el pago (Efectivo, BBVA o MPago) o marca Pendiente."); return; }
-        const r = resumenPrecio(parseServicios(cita.servicios), cita.extra);
-        if (!avisarSinPrecio(r)) return;
+    window.sumarPago = (id) => {
+        const p = leerPago(id);
+        document.getElementById(`pago-resumen-${id}`).innerHTML = resumenHTML({ ...p.pagos, pend: p.pendiente });
+    };
+
+    window.guardarPago = async (id) => {
+        if (!citasPorId[id]) return;
+        const datos = leerPago(id);
+        if (!datos.precio) { alert("Escribe cuánto pagó (o cuánto falta por pagar)."); return; }
         try {
-            await updateDoc(doc(db, "citas", id), { metodoPago: metodo, precio: r.total });
+            await updateDoc(doc(db, "citas", id), datos);
+            alert("Pago guardado.");
             cargarCitas();
         } catch (e) { alert("No se pudo guardar el pago."); console.error(e); }
     };
 
     window.confirmarPago = async (id) => {
-        const cita = citasPorId[id];
-        if (!cita) return;
-        const metodo = document.getElementById(`metodo-pago-${id}`).value;
-        const r = resumenPrecio(parseServicios(cita.servicios), cita.extra);
-        if (!avisarSinPrecio(r)) return;
-        if (!confirm(`¿Confirmar pago de ${dinero(r.total)} con ${metodo}?`)) return;
-
-        await updateDoc(doc(db, "citas", id), {
-            estado: "confirmado",
-            metodoPago: metodo,
-            precio: r.total
-        });
-        cargarCitas();
+        if (!citasPorId[id]) return;
+        const datos = leerPago(id);
+        if (!datos.precio) { alert("Escribe cuánto pagó (o cuánto falta por pagar)."); return; }
+        if (!confirm(`¿Confirmar cita?\n${textoPago({ ...datos.pagos, pend: datos.pendiente })}`)) return;
+        try {
+            await updateDoc(doc(db, "citas", id), { estado: "confirmado", ...datos });
+            cargarCitas();
+        } catch (e) { alert("No se pudo confirmar la cita."); console.error(e); }
     };
 
     window.guardarReasignacion = async (id) => {
@@ -632,19 +556,10 @@
         if (!cita) return;
         const nuevaFecha = document.getElementById(`nueva-fecha-${id}`).value;
         const nuevaHora = document.getElementById(`nueva-hora-${id}`).value;
-        const nuevoMetodo = document.getElementById(`edit-metodo-${id}`).value;
-        const extra = parseFloat(document.getElementById(`edit-extra-${id}`).value) || 0;
-        const lista = editServicios[id] || [];
-
         if (!nuevaFecha || !nuevaHora) { alert("Selecciona fecha y hora válidas."); return; }
-        if (lista.length === 0) { alert("La cita debe tener al menos un servicio."); return; }
-        const r = resumenPrecio(lista, extra);
-        if (!avisarSinPrecio(r)) return;
 
         try {
-            const cambios = { fecha: nuevaFecha, hora: nuevaHora, servicios: lista.join(', '), extra: extra, precio: r.total };
-            if (nuevoMetodo) cambios.metodoPago = nuevoMetodo;
-            await updateDoc(doc(db, "citas", id), cambios);
+            await updateDoc(doc(db, "citas", id), { fecha: nuevaFecha, hora: nuevaHora });
 
             if (cita.fecha !== nuevaFecha || cita.hora !== nuevaHora) {
                 await setDoc(doc(db, "disponibilidad", cita.fecha), {
@@ -687,10 +602,10 @@
             const key = modo === 'dia' ? c.fecha : modo === 'semana' ? lunesDe(c.fecha) : c.fecha.slice(0, 7);
             const g = grupos[key] || (grupos[key] = { key, total: 0, n: 0, Efectivo: 0, BBVA: 0, MPago: 0, sin: 0, pend: 0 });
             const m = parseFloat(c.precio) || 0;
+            const d = desglose(c);
             g.n += 1;
-            if (esPendiente(c)) { g.pend += m; return; }
-            g.total += m;
-            if (METODOS.includes(c.metodoPago)) g[c.metodoPago] += m; else g.sin += m;
+            g.total += d.pagado;
+            [...METODOS, 'sin', 'pend'].forEach(k => g[k] += d[k]);
         });
         return Object.values(grupos).sort((a, b) => b.key.localeCompare(a.key));
     }
@@ -720,15 +635,16 @@
                 (b.fecha || '').localeCompare(a.fecha || '') || (b.hora || '').localeCompare(a.hora || ''));
             cont.innerHTML = lista.map(c => {
                 const fecha = c.fecha ? primeraMayus(parseFecha(c.fecha).toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).replace(/\./g, '')) : 'Sin fecha';
-                const metodo = esPendiente(c) ? '<span style="color:#c2410c;">⏳ Pendiente de pago</span>' : METODOS.includes(c.metodoPago) ? esc(c.metodoPago) : '<span style="color:#c2410c;">Sin método</span>';
+                const d = desglose(c);
                 return `
                 <div class="periodo-row">
                     <div class="periodo-top">
                         <span class="periodo-label">👤 ${esc(c.nombre)}</span>
-                        <span class="periodo-total" ${esPendiente(c) ? 'style="color:#c2410c;"' : ''}>${dinero(c.precio)}</span>
+                        <span class="periodo-total" ${d.pend ? 'style="color:#c2410c;"' : ''}>${dinero(d.pagado)}</span>
                     </div>
                     <div class="periodo-det"><span>✨ ${esc(c.servicios)}</span></div>
-                    <div class="periodo-det"><span>📅 ${esc(fecha)} · ${esc(c.hora || '')}</span><span>💳 <b>${metodo}</b></span></div>
+                    <div class="periodo-det"><span>📅 ${esc(fecha)} · ${esc(c.hora || '')}</span></div>
+                    <div class="periodo-det"><span><b>${textoPago(d)}</b></span></div>
                 </div>`;
             }).join('');
             return;
@@ -770,24 +686,21 @@
             });
 
             const hoyStr = fechaLocalStr(new Date());
-            const sumar = (lista) => lista.reduce((s, c) => s + (parseFloat(c.precio) || 0), 0);
-            const cobradas = citasConfirmadas.filter(c => !esPendiente(c));
-            const porCobrar = citasConfirmadas.filter(esPendiente);
+            const sumar = (lista, k = 'pagado') => lista.reduce((s, c) => s + desglose(c)[k], 0);
+            const cobradas = citasConfirmadas.filter(c => desglose(c).pagado > 0);
+            const porCobrar = citasConfirmadas.filter(c => desglose(c).pend > 0);
             const total = sumar(cobradas);
             const diario = sumar(cobradas.filter(c => c.fecha === hoyStr));
             const semanal = sumar(cobradas.filter(c => c.fecha && lunesDe(c.fecha) === lunesDe(hoyStr)));
             const mensual = sumar(cobradas.filter(c => c.fecha && c.fecha.slice(0, 7) === hoyStr.slice(0, 7)));
 
-            const porMetodo = { Efectivo: 0, BBVA: 0, MPago: 0, sin: 0 };
-            cobradas.forEach(c => {
-                const m = parseFloat(c.precio) || 0;
-                if (METODOS.includes(c.metodoPago)) porMetodo[c.metodoPago] += m; else porMetodo.sin += m;
-            });
+            const porMetodo = {};
+            [...METODOS, 'sin'].forEach(k => porMetodo[k] = sumar(cobradas, k));
 
             document.getElementById('ingreso-total').textContent = dinero(total);
-            document.getElementById('ingreso-total-sub').textContent = `${cobradas.length} cita${cobradas.length === 1 ? '' : 's'} cobrada${cobradas.length === 1 ? '' : 's'}`;
-            document.getElementById('ingreso-pendiente').textContent = dinero(sumar(porCobrar));
-            document.getElementById('ingreso-pendiente-sub').textContent = porCobrar.length ? `${porCobrar.length} cita${porCobrar.length === 1 ? '' : 's'} sin cobrar (no suman a tus ingresos hasta que se paguen)` : 'No hay cobros pendientes';
+            document.getElementById('ingreso-total-sub').textContent = `${cobradas.length} cita${cobradas.length === 1 ? '' : 's'} con pago`;
+            document.getElementById('ingreso-pendiente').textContent = dinero(sumar(porCobrar, 'pend'));
+            document.getElementById('ingreso-pendiente-sub').textContent = porCobrar.length ? `${porCobrar.length} cita${porCobrar.length === 1 ? '' : 's'} con saldo (lo que falta no suma hasta que se pague)` : 'No hay cobros pendientes';
             document.getElementById('ingreso-diario').textContent = dinero(diario);
             document.getElementById('ingreso-semanal').textContent = dinero(semanal);
             document.getElementById('ingreso-mensual').textContent = dinero(mensual);
@@ -797,7 +710,7 @@
 
             const aviso = document.getElementById('aviso-sin-metodo');
             if (porMetodo.sin > 0) {
-                aviso.textContent = `⚠️ ${dinero(porMetodo.sin)} sin método de pago registrado (edítalos en Agenda).`;
+                aviso.textContent = `⚠️ ${dinero(porMetodo.sin)} sin método de pago registrado (regístralos en Agenda).`;
                 aviso.classList.remove('oculto');
             } else {
                 aviso.classList.add('oculto');
