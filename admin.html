@@ -62,7 +62,8 @@
         .cita-acciones { display: flex; flex-direction: column; gap: 8px; margin-top: 15px; }
         .btn-confirmar { background: #25D366; color: white; border: none; padding: 10px; border-radius: 5px; font-weight: bold; cursor: pointer; font-size: 13px; }
         .btn-editar { background: #007bff; color: white; border: none; padding: 10px; border-radius: 5px; font-weight: bold; cursor: pointer; font-size: 12px; }
-        .acciones-rojas { display: flex; gap: 8px; }
+        /* Botones de cancelar separados para evitar toques accidentales */
+        .acciones-rojas { display: flex; flex-direction: column; gap: 14px; margin-top: 10px; }
         .btn-cancelar { background: #ff4d4d; color: white; border: none; padding: 10px; border-radius: 5px; flex: 1; font-weight: bold; cursor: pointer; font-size: 12px; }
         .btn-liberar { background: #ff9900; color: white; border: none; padding: 10px; border-radius: 5px; flex: 1; font-weight: bold; cursor: pointer; font-size: 12px; }
 
@@ -97,6 +98,8 @@
         .opciones-container { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
         .chip { padding: 12px 10px; background: #f0f0f0; color: #777; border-radius: 6px; cursor: pointer; user-select: none; font-size: 15px; border: 1px solid #e0e0e0; flex-grow: 1; text-align: center; min-width: 25%; font-weight: 500; transition: 0.2s; }
         .chip.activo { background: #d66b8d; color: white; border-color: #b85273; font-weight: bold; transform: scale(1.03); box-shadow: 0 2px 5px rgba(214, 107, 141, 0.3); }
+        /* Hora que ya tiene cita: no se puede abrir */
+        .chip.ocupado { background: #ffe3e3; color: #b91c1c; border-color: #fecaca; cursor: not-allowed; }
 
         .mensaje-vacio { text-align: center; color: #999; font-size: 14px; padding: 30px 0; font-style: italic; }
         hr { border: 0; border-top: 1px solid #eee; margin: 20px 0; }
@@ -211,7 +214,7 @@
                 <input type="date" id="fecha-seleccionada">
 
                 <div id="seccion-plantilla" class="oculto" style="margin-top: 20px;">
-                    <label>2. Toca las horas para abrirlas (rosas) o cerrarlas (grises)</label>
+                    <label>2. Toca las horas para abrirlas (rosas) o cerrarlas (grises). Las rojas 🔒 ya tienen cita.</label>
                     <div class="opciones-container" id="plantilla-chips"></div>
 
                     <div style="margin-top: 15px; background: #fdfdfd; padding: 12px; border-radius: 8px; border: 1px dashed #d66b8d; box-sizing: border-box;">
@@ -242,7 +245,7 @@
 <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.11.1/firebase-app.js";
     import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.11.1/firebase-auth.js";
-    import { getFirestore, doc, setDoc, getDoc, updateDoc, collection, getDocs, deleteDoc, arrayUnion } from "https://www.gstatic.com/firebasejs/10.11.1/firebase-firestore.js";
+    import { getFirestore, doc, setDoc, getDoc, updateDoc, collection, getDocs, arrayUnion, arrayRemove, query, where } from "https://www.gstatic.com/firebasejs/10.11.1/firebase-firestore.js";
 
     const firebaseConfig = {
         apiKey: "AIzaSyDNjqux_hDFWfflfF4FhDh7cNmh3W5oRVQ",
@@ -401,43 +404,54 @@
     });
 
     /* ---------- Citas ---------- */
+    // Horas de un día que ya tienen una cita activa (pendiente o confirmada)
+    async function horasOcupadas(fecha, excluirId = null) {
+        const snap = await getDocs(query(collection(db, "citas"), where("fecha", "==", fecha)));
+        return snap.docs
+            .filter(d => d.id !== excluirId && d.data().estado !== 'cancelada')
+            .map(d => d.data().hora);
+    }
+
     async function cargarCitas() {
         listaAgendaContainer.innerHTML = "<div class='mensaje-vacio'>Cargando...</div>";
         listaSolicitudesContainer.innerHTML = "<div class='mensaje-vacio'>Cargando...</div>";
 
         try {
             const snapshot = await getDocs(collection(db, "citas"));
-            let confirmadasDelDia = [];
-            let pendientesGlobales = [];
+            let confirmadasDelDia = [], canceladasDelDia = [], pendientesGlobales = [];
             citasPorId = {};
 
             snapshot.forEach(d => {
                 const data = { id: d.id, ...d.data() };
                 citasPorId[d.id] = data;
-                if (data.estado === 'confirmado') {
+                if (data.estado === 'cancelada') {
+                    if (data.fecha === filtroFechaAgenda.value) canceladasDelDia.push(data);
+                } else if (data.estado === 'confirmado') {
                     if (data.fecha === filtroFechaAgenda.value) confirmadasDelDia.push(data);
                 } else {
                     pendientesGlobales.push(data);
                 }
             });
 
+            let html = "";
             if (confirmadasDelDia.length === 0) {
-                listaAgendaContainer.innerHTML = `<div class='mensaje-vacio'>No tienes citas confirmadas para el día ${esc(filtroFechaAgenda.value)}.</div>`;
+                html += `<div class='mensaje-vacio'>No tienes citas confirmadas para el día ${esc(filtroFechaAgenda.value)}.</div>`;
             } else {
-                listaAgendaContainer.innerHTML = "";
-                confirmadasDelDia.sort((a, b) => (a.hora || '').localeCompare(b.hora || '')).forEach(cita => {
-                    listaAgendaContainer.innerHTML += generarHTMLTarjeta(cita, true);
-                });
-
+                confirmadasDelDia.sort((a, b) => (a.hora || '').localeCompare(b.hora || ''))
+                    .forEach(c => html += generarHTMLTarjeta(c, true));
             }
+            if (canceladasDelDia.length) {
+                html += `<p style="font-size:13px;color:#888;font-weight:bold;margin-top:20px;">Canceladas este día:</p>`;
+                canceladasDelDia.forEach(c => html += tarjetaCancelada(c));
+            }
+            listaAgendaContainer.innerHTML = html;
 
             if (pendientesGlobales.length === 0) {
                 listaSolicitudesContainer.innerHTML = "<div class='mensaje-vacio'>No hay solicitudes pendientes.</div>";
             } else {
-                listaSolicitudesContainer.innerHTML = "";
-                pendientesGlobales.sort((a, b) => (a.fecha || '').localeCompare(b.fecha || '')).forEach(cita => {
-                    listaSolicitudesContainer.innerHTML += generarHTMLTarjeta(cita, false);
-                });
+                listaSolicitudesContainer.innerHTML = pendientesGlobales
+                    .sort((a, b) => (a.fecha || '').localeCompare(b.fecha || ''))
+                    .map(c => generarHTMLTarjeta(c, false)).join('');
             }
         } catch (e) { console.error(e); }
     }
@@ -500,12 +514,25 @@
                     </div>
 
                     <div class="acciones-rojas">
-                        <button class="btn-cancelar" onclick="eliminarCita('${id}')">❌ Borrar</button>
-                        <button class="btn-liberar" onclick="liberarCita('${id}')">🔓 Liberar Hora</button>
+                        <button class="btn-cancelar" onclick="cancelarCita('${id}', false)">❌ Cancelar (la hora sigue cerrada)</button>
+                        <button class="btn-liberar" onclick="cancelarCita('${id}', true)">🔓 Cancelar y liberar la hora</button>
                     </div>
                 </div>
             </div>
         `;
+    }
+
+    function tarjetaCancelada(c) {
+        const id = esc(c.id);
+        return `
+            <div class="cita-card" style="border-left-color:#999; opacity:.75;">
+                <div class="cita-header">
+                    <h4 class="cita-nombre">🚫 ${esc(c.nombre)}</h4>
+                    <span class="cita-hora-badge" style="background:#999;">${esc(c.hora)}</span>
+                </div>
+                <p class="cita-servicios">✨ ${esc(c.servicios)}</p>
+                <button class="btn-confirmar" style="width:100%; background:#555;" onclick="restaurarCita('${id}')">↩️ Restaurar cita</button>
+            </div>`;
     }
 
     /* ---------- Acciones de citas ---------- */
@@ -557,15 +584,18 @@
         const nuevaFecha = document.getElementById(`nueva-fecha-${id}`).value;
         const nuevaHora = document.getElementById(`nueva-hora-${id}`).value;
         if (!nuevaFecha || !nuevaHora) { alert("Selecciona fecha y hora válidas."); return; }
+        if (cita.fecha === nuevaFecha && cita.hora === nuevaHora) { alert("No hay cambios."); return; }
 
         try {
+            const ocupadas = await horasOcupadas(nuevaFecha, id);
+            if (ocupadas.includes(nuevaHora) &&
+                !confirm("Ya hay otra cita a esa hora. ¿Guardar de todos modos?")) return;
+
             await updateDoc(doc(db, "citas", id), { fecha: nuevaFecha, hora: nuevaHora });
 
-            if (cita.fecha !== nuevaFecha || cita.hora !== nuevaHora) {
-                await setDoc(doc(db, "disponibilidad", cita.fecha), {
-                    horarios: arrayUnion(cita.hora)
-                }, { merge: true });
-            }
+            // Cierra la hora nueva y reabre la vieja
+            await setDoc(doc(db, "disponibilidad", nuevaFecha), { horarios: arrayRemove(nuevaHora) }, { merge: true });
+            await setDoc(doc(db, "disponibilidad", cita.fecha), { horarios: arrayUnion(cita.hora) }, { merge: true });
 
             alert("Cita actualizada correctamente.");
             cargarCitas();
@@ -576,21 +606,42 @@
         }
     };
 
-    window.eliminarCita = async (id) => {
-        const cita = citasPorId[id];
-        if (!confirm(`¿Borrar cita de ${cita ? cita.nombre : ''}?`)) return;
-        await deleteDoc(doc(db, "citas", id));
-        cargarCitas();
-    };
-
-    window.liberarCita = async (id) => {
+    // Ya no se borra: se marca como cancelada y se puede restaurar
+    window.cancelarCita = async (id, liberar) => {
         const cita = citasPorId[id];
         if (!cita) return;
-        if (!confirm(`¿Cancelar cita de ${cita.nombre} y abrir la hora ${cita.hora} en la web?`)) return;
-        await deleteDoc(doc(db, "citas", id));
-        await setDoc(doc(db, "disponibilidad", cita.fecha), { horarios: arrayUnion(cita.hora), activo: true }, { merge: true });
-        cargarCitas();
-        cargarHorariosDisponibles();
+        const msg = liberar
+            ? `¿Cancelar la cita de ${cita.nombre} y abrir la hora ${cita.hora} en la web?`
+            : `¿Cancelar la cita de ${cita.nombre}? (la hora seguirá cerrada)`;
+        if (!confirm(msg)) return;
+        try {
+            await updateDoc(doc(db, "citas", id), {
+                estado: 'cancelada',
+                estadoAnterior: cita.estado || 'pendiente',
+                canceladaEn: new Date().toISOString()
+            });
+            if (liberar) {
+                await setDoc(doc(db, "disponibilidad", cita.fecha), { horarios: arrayUnion(cita.hora) }, { merge: true });
+            }
+            cargarCitas();
+            cargarHorariosDisponibles();
+        } catch (e) { alert("No se pudo cancelar."); console.error(e); }
+    };
+
+    window.restaurarCita = async (id) => {
+        const cita = citasPorId[id];
+        if (!cita) return;
+        const ocupadas = await horasOcupadas(cita.fecha, id);
+        if (ocupadas.includes(cita.hora)) {
+            alert("Ya hay otra cita a esa hora. Cámbiala de hora o cancela la otra primero.");
+            return;
+        }
+        try {
+            await updateDoc(doc(db, "citas", id), { estado: cita.estadoAnterior || 'pendiente' });
+            await setDoc(doc(db, "disponibilidad", cita.fecha), { horarios: arrayRemove(cita.hora) }, { merge: true });
+            cargarCitas();
+            cargarHorariosDisponibles();
+        } catch (e) { alert("No se pudo restaurar."); console.error(e); }
     };
 
     /* ---------- Ingresos ---------- */
@@ -601,7 +652,6 @@
             if (!c.fecha) return;
             const key = modo === 'dia' ? c.fecha : modo === 'semana' ? lunesDe(c.fecha) : c.fecha.slice(0, 7);
             const g = grupos[key] || (grupos[key] = { key, total: 0, n: 0, Efectivo: 0, BBVA: 0, MPago: 0, sin: 0, pend: 0 });
-            const m = parseFloat(c.precio) || 0;
             const d = desglose(c);
             g.n += 1;
             g.total += d.pagado;
@@ -735,6 +785,7 @@
         mensajeExito.style.display = "none";
 
         const snap = await getDoc(doc(db, "disponibilidad", f));
+        const ocupadas = await horasOcupadas(f);
         let horasAbiertas = [];
 
         if (snap.exists()) {
@@ -754,19 +805,21 @@
             diaActivo = true;
         }
 
-        let todasLasHorasMostrar = [...HORARIOS_BASE];
-        horasAbiertas.forEach(h => {
-            if (!todasLasHorasMostrar.includes(h)) todasLasHorasMostrar.push(h);
-        });
-        todasLasHorasMostrar.sort();
-
+        const todas = new Set([...HORARIOS_BASE, ...horasAbiertas, ...ocupadas]);
         plantillaChips.innerHTML = "";
-        todasLasHorasMostrar.forEach(hora => {
+        [...todas].sort().forEach(hora => {
             const chip = document.createElement('div');
             chip.className = 'chip';
-            if (horasAbiertas.includes(hora)) chip.classList.add('activo');
-            chip.textContent = hora;
-            chip.onclick = () => { chip.classList.toggle('activo'); };
+            chip.dataset.hora = hora;
+            if (ocupadas.includes(hora)) {
+                chip.classList.add('ocupado');
+                chip.textContent = hora + " 🔒";
+                chip.title = "Hora con cita";
+            } else {
+                chip.textContent = hora;
+                if (horasAbiertas.includes(hora)) chip.classList.add('activo');
+                chip.onclick = () => chip.classList.toggle('activo');
+            }
             plantillaChips.appendChild(chip);
         });
     }
@@ -777,36 +830,38 @@
 
         let existe = false;
         document.querySelectorAll('#plantilla-chips .chip').forEach(chip => {
-            if (chip.textContent === nuevaHora) {
-                chip.classList.add('activo');
+            if (chip.dataset.hora === nuevaHora) {
                 existe = true;
+                if (chip.classList.contains('ocupado')) alert("Esa hora ya tiene una cita.");
+                else chip.classList.add('activo');
             }
         });
 
         if (!existe) {
             const chip = document.createElement('div');
             chip.className = 'chip activo';
+            chip.dataset.hora = nuevaHora;
             chip.textContent = nuevaHora;
-            chip.onclick = () => { chip.classList.toggle('activo'); };
+            chip.onclick = () => chip.classList.toggle('activo');
             plantillaChips.appendChild(chip);
         }
         horaInput.value = "";
     });
 
     btnPlantillaCompleta.addEventListener('click', () => {
-        document.querySelectorAll('#plantilla-chips .chip').forEach(chip => chip.classList.add('activo'));
+        document.querySelectorAll('#plantilla-chips .chip:not(.ocupado)').forEach(chip => chip.classList.add('activo'));
     });
 
     btnGuardarPlantilla.addEventListener('click', async () => {
         const f = fechaInput.value;
         if (!f) return;
 
-        let horasSeleccionadas = [];
-        document.querySelectorAll('#plantilla-chips .chip.activo').forEach(chip => {
-            horasSeleccionadas.push(chip.textContent);
-        });
-
-        horasSeleccionadas.sort();
+        // Revisa de nuevo las citas por si entró una mientras editabas
+        const ocupadas = await horasOcupadas(f);
+        const horasSeleccionadas = [...document.querySelectorAll('#plantilla-chips .chip.activo')]
+            .map(chip => chip.dataset.hora)
+            .filter(h => !ocupadas.includes(h))
+            .sort();
 
         btnGuardarPlantilla.textContent = "Guardando...";
         await setDoc(doc(db, "disponibilidad", f), {
