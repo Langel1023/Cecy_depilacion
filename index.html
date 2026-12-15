@@ -405,7 +405,7 @@
 <!-- Conexión con Firebase -->
 <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.11.1/firebase-app.js";
-    import { getFirestore, collection, getDocs, addDoc, doc, updateDoc, arrayRemove } from "https://www.gstatic.com/firebasejs/10.11.1/firebase-firestore.js";
+    import { getFirestore, collection, getDocs, doc, arrayRemove, runTransaction } from "https://www.gstatic.com/firebasejs/10.11.1/firebase-firestore.js";
 
     const firebaseConfig = {
         apiKey: "AIzaSyDNjqux_hDFWfflfF4FhDh7cNmh3W5oRVQ",
@@ -464,6 +464,8 @@
             } else {
                 fechaActualTexto.textContent = "Sin fechas disponibles";
                 horariosContainer.innerHTML = "";
+                btnPrev.disabled = true;
+                btnNext.disabled = true;
             }
         } catch (error) {
             fechaActualTexto.textContent = "Error de conexión";
@@ -527,18 +529,27 @@
         btnWhatsapp.disabled = true;
 
         try {
-            await addDoc(collection(db, "citas"), {
-                nombre: nombreCliente,
-                servicios: textoServicios,
-                fecha: diaSeleccionado,
-                hora: horaSeleccionada,
-                estado: "pendiente", 
-                creada: new Date().toISOString()
-            });
+            // Transacción: aparta la hora y crea la cita en un solo paso.
+            // Si otra clienta tomó la hora un instante antes, falla y no hay doble reserva.
+            const dispRef = doc(db, "disponibilidad", diaSeleccionado);
+            const citaRef = doc(collection(db, "citas"));
 
-            const docRef = doc(db, "disponibilidad", diaSeleccionado);
-            await updateDoc(docRef, {
-                horarios: arrayRemove(horaSeleccionada)
+            await runTransaction(db, async (tx) => {
+                const snap = await tx.get(dispRef);
+                const data = snap.exists() ? snap.data() : {};
+                const libres = data.horarios || [];
+                if (data.activo === false || !libres.includes(horaSeleccionada)) {
+                    throw new Error("HORA_OCUPADA");
+                }
+                tx.update(dispRef, { horarios: arrayRemove(horaSeleccionada) });
+                tx.set(citaRef, {
+                    nombre: nombreCliente,
+                    servicios: textoServicios,
+                    fecha: diaSeleccionado,
+                    hora: horaSeleccionada,
+                    estado: "pendiente",
+                    creada: new Date().toISOString()
+                });
             });
 
             const dateObj = new Date(diaSeleccionado + "T00:00:00");
@@ -558,7 +569,13 @@
             cargarDisponibilidad(); 
 
         } catch (error) {
-            mensajeError.textContent = "Hubo un error al procesar tu cita. Intenta de nuevo.";
+            if (error.message === "HORA_OCUPADA") {
+                mensajeError.textContent = "Esa hora acaba de ser tomada por otra persona. Elige otra, por favor.";
+                cargarDisponibilidad();
+            } else {
+                console.error(error);
+                mensajeError.textContent = "Hubo un error al procesar tu cita. Intenta de nuevo.";
+            }
             mensajeError.style.display = 'block';
             btnWhatsapp.textContent = "Confirmar por WhatsApp";
             btnWhatsapp.disabled = false;
